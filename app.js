@@ -19,6 +19,9 @@ const stopWords = new Set([
   "또한", "따라서", "경우", "가장", "모든", "우리"
 ]);
 
+let currentQuestions = [];
+let isSubmitted = false;
+
 studyText.addEventListener("input", () => {
   charCount.textContent =
     `${studyText.value.length.toLocaleString()} / 12,000자`;
@@ -33,13 +36,17 @@ document.getElementById("clearText").addEventListener("click", () => {
 document.getElementById("resetButton").addEventListener("click", () => {
   resultsSection.hidden = true;
   questionList.replaceChildren();
+  currentQuestions = [];
+  isSubmitted = false;
   window.scrollTo({ top: 0, behavior: "smooth" });
 });
 
 function makeElement(tag, className, text) {
   const element = document.createElement(tag);
+
   if (className) element.className = className;
   if (text !== undefined) element.textContent = text;
+
   return element;
 }
 
@@ -156,12 +163,185 @@ function createQuestions(text, selectedType, count) {
   return questions;
 }
 
+// 답안 선택지 만들기
+function createRadioOptions(card, options, index) {
+  const container = makeElement("div", "answer-options");
+
+  options.forEach(option => {
+    const label = makeElement("label", "answer-option");
+    const input = document.createElement("input");
+
+    input.type = "radio";
+    input.name = `answer-${index}`;
+    input.value = option;
+
+    label.append(input, document.createTextNode(option));
+    container.append(label);
+  });
+
+  card.append(container);
+}
+
+// 답안 정규화
+function normalizeAnswer(value) {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, "")
+    .replace(/[.,!?。！？"'`]/g, "");
+}
+
+// 최종 채점
+function gradeQuiz() {
+  if (isSubmitted) return;
+
+  let score = 0;
+  let unanswered = 0;
+
+  const results = currentQuestions.map((q, index) => {
+    const card = questionList.querySelector(
+      `[data-question-index="${index}"]`
+    );
+
+    let userAnswer = "";
+
+    if (q.type === "short") {
+      const input = card.querySelector(".short-answer-input");
+      userAnswer = input.value.trim();
+    } else {
+      const selected = card.querySelector(
+        `input[name="answer-${index}"]:checked`
+      );
+
+      userAnswer = selected ? selected.value : "";
+    }
+
+    if (!userAnswer) unanswered++;
+
+    const correct = q.type === "short"
+      ? normalizeAnswer(userAnswer) === normalizeAnswer(q.answer)
+      : userAnswer === q.answer;
+
+    if (correct) score++;
+
+    return {
+      userAnswer,
+      correct
+    };
+  });
+
+  isSubmitted = true;
+
+  // 점수 표시
+  const percentage = Math.round(
+    (score / currentQuestions.length) * 100
+  );
+
+  const summary = makeElement("section", "quiz-summary");
+
+  summary.append(
+    makeElement("h2", "", "채점 결과"),
+    makeElement(
+      "p",
+      "quiz-score",
+      `${score} / ${currentQuestions.length}점`
+    ),
+    makeElement(
+      "p",
+      "",
+      `정답률: ${percentage}%`
+    ),
+    makeElement(
+      "p",
+      "",
+      `맞힌 문제 ${score}개 · 틀린 문제 ${currentQuestions.length - score}개`
+    )
+  );
+
+  if (unanswered > 0) {
+    summary.append(
+      makeElement(
+        "p",
+        "",
+        `미응답 문제: ${unanswered}개`
+      )
+    );
+  }
+
+  questionList.prepend(summary);
+
+  // 문제별 정답 및 해설 공개
+  currentQuestions.forEach((q, index) => {
+    const card = questionList.querySelector(
+      `[data-question-index="${index}"]`
+    );
+
+    const result = results[index];
+
+    const resultText = makeElement(
+      "p",
+      result.correct ? "answer correct" : "answer incorrect",
+      result.correct ? "정답입니다!" : "오답입니다."
+    );
+
+    const userText = makeElement(
+      "p",
+      "user-answer",
+      `내 답: ${result.userAnswer || "미응답"}`
+    );
+
+    const answerText = makeElement(
+      "p",
+      "correct-answer",
+      `정답: ${q.answer}`
+    );
+
+    const details = document.createElement("details");
+    const summaryText = makeElement(
+      "summary",
+      "",
+      "풀이 및 해설 보기"
+    );
+
+    const explanation = makeElement(
+      "p",
+      "explanation",
+      q.explanation
+    );
+
+    details.append(summaryText, explanation);
+
+    card.append(resultText, userText, answerText, details);
+
+    card.querySelectorAll("input").forEach(input => {
+      input.disabled = true;
+    });
+  });
+
+  const submitButton = questionList.querySelector(".submit-quiz");
+  submitButton.disabled = true;
+  submitButton.textContent = "채점 완료";
+
+  statusBox.textContent = "모든 문제의 채점이 완료되었습니다!";
+  statusBox.className = "status success";
+
+  summary.scrollIntoView({
+    behavior: "smooth",
+    block: "start"
+  });
+}
+
 // 문제 화면 표시
 function renderQuestions(questions) {
   questionList.replaceChildren();
 
+  currentQuestions = questions;
+  isSubmitted = false;
+
   questions.forEach((q, index) => {
     const card = makeElement("article", "question-card");
+    card.dataset.questionIndex = index;
+
     const meta = makeElement("div", "question-meta");
 
     meta.append(
@@ -178,32 +358,41 @@ function renderQuestions(questions) {
     card.append(meta, title);
 
     if (q.type === "multiple") {
-      const list = makeElement("ol", "options");
-
-      q.options.forEach((option, optionIndex) => {
-        list.append(
-          makeElement("li", "option", `${optionIndex + 1}. ${option}`)
-        );
-      });
-
-      card.append(list);
+      createRadioOptions(card, q.options, index);
     }
 
-    const details = document.createElement("details");
-    const summary = makeElement("summary", "", "정답과 해설 확인하기");
-    const answer = makeElement("p", "answer", `정답: ${q.answer}`);
-    const explanation = makeElement(
-      "p",
-      "explanation",
-      q.explanation
-    );
+    else if (q.type === "short") {
+      const input = document.createElement("input");
 
-    details.append(summary, answer, explanation);
-    card.append(details);
+      input.type = "text";
+      input.className = "short-answer-input";
+      input.placeholder = "정답을 입력하세요";
+      input.name = `answer-${index}`;
+      input.autocomplete = "off";
+
+      card.append(input);
+    }
+
+    else if (q.type === "ox") {
+      createRadioOptions(card, ["O", "X"], index);
+    }
+
     questionList.append(card);
   });
 
+  const submitButton = makeElement(
+    "button",
+    "submit-quiz",
+    "최종 제출 및 채점하기"
+  );
+
+  submitButton.type = "button";
+  submitButton.addEventListener("click", gradeQuiz);
+
+  questionList.append(submitButton);
+
   resultsSection.hidden = false;
+
   resultsSection.scrollIntoView({
     behavior: "smooth",
     block: "start"
