@@ -7,8 +7,6 @@
   <meta name="theme-color" content="#4776e6">
   <title>키워드 학습실 | 나만의 퀴즈 만들기</title>
 
-<link rel="stylesheet" href="./style.css" />
-
   <style>
     * {
       box-sizing: border-box;
@@ -22,7 +20,7 @@
     }
 
     .hero {
-      padding: 42px 20px 90px;
+      padding: 45px 20px 90px;
       background: linear-gradient(135deg, #4776e6, #7056d8);
       color: white;
     }
@@ -33,9 +31,8 @@
     }
 
     .brand {
-      font-size: 17px;
+      font-size: 18px;
       font-weight: 800;
-      letter-spacing: -0.5px;
     }
 
     .hero h1 {
@@ -47,7 +44,7 @@
     .hero p {
       margin: 0;
       color: #e7eaff;
-      line-height: 1.7;
+      line-height: 1.8;
     }
 
     .page {
@@ -61,7 +58,7 @@
       margin-bottom: 24px;
       background: white;
       border-radius: 20px;
-      box-shadow: 0 12px 35px rgba(40, 55, 90, 0.08);
+      box-shadow: 0 12px 35px rgba(40,55,90,.08);
     }
 
     .panel-heading h2 {
@@ -88,10 +85,9 @@
       outline: none;
     }
 
-    textarea:focus,
-    select:focus {
+    textarea:focus, select:focus {
       border-color: #6385ed;
-      box-shadow: 0 0 0 3px rgba(99, 133, 237, 0.12);
+      box-shadow: 0 0 0 3px rgba(99,133,237,.12);
     }
 
     .textarea-footer {
@@ -144,20 +140,19 @@
       padding: 16px;
       border: none;
       border-radius: 12px;
-      background: linear-gradient(135deg, #4776e6, #7056d8);
+      background: linear-gradient(135deg,#4776e6,#7056d8);
       color: white;
       font-size: 16px;
       font-weight: 800;
       cursor: pointer;
-      transition: opacity 0.2s;
     }
 
     .primary-button:hover {
-      opacity: 0.9;
+      opacity: .9;
     }
 
     .primary-button:disabled {
-      opacity: 0.6;
+      opacity: .6;
       cursor: wait;
     }
 
@@ -209,7 +204,7 @@
       padding: 22px;
       border: 1px solid #e7ebf3;
       border-radius: 15px;
-      background: #fff;
+      background: white;
     }
 
     .question-meta {
@@ -302,7 +297,9 @@
   <header class="hero">
     <div class="hero-inner">
       <div class="brand">📘 키워드 학습실</div>
+
       <h1>나만의 퀴즈를 만들어 보세요!</h1>
+
       <p>
         학습 내용을 입력하면 자동으로 문제를 만들어 줍니다.<br>
         읽고, 풀고, 확인하면서 효과적으로 공부해 보세요.
@@ -313,6 +310,7 @@
   <main class="page">
 
     <section class="panel">
+
       <div class="panel-heading">
         <h2>📚 학습 내용 입력</h2>
         <p>퀴즈로 만들고 싶은 학습 내용을 입력해 주세요.</p>
@@ -331,14 +329,17 @@
         <button type="button" class="text-button" id="clearText">
           내용 지우기
         </button>
+
         <span id="charCount">0 / 12,000자</span>
       </div>
 
       <h3 class="settings-title">⚙️ 퀴즈 설정</h3>
 
       <div class="settings-grid">
+
         <div class="field">
           <label for="questionType">문제 유형</label>
+
           <select id="questionType">
             <option value="multiple">객관식</option>
             <option value="short">주관식</option>
@@ -349,6 +350,7 @@
 
         <div class="field">
           <label for="questionCount">문제 개수</label>
+
           <select id="questionCount">
             <option value="5">5문제</option>
             <option value="10">10문제</option>
@@ -356,9 +358,14 @@
             <option value="20">20문제</option>
           </select>
         </div>
+
       </div>
 
-      <button type="button" id="generateButton" class="primary-button">
+      <button
+        type="button"
+        id="generateButton"
+        class="primary-button"
+      >
         문제 만들기
       </button>
 
@@ -367,17 +374,29 @@
       </p>
 
       <p id="status" class="status" aria-live="polite"></p>
+
     </section>
 
-    <section id="resultsSection" class="panel results-section" hidden>
+    <section
+      id="resultsSection"
+      class="panel results-section"
+      hidden
+    >
+
       <div class="results-heading">
         <h2>📝 생성된 퀴즈</h2>
-        <button type="button" id="resetButton" class="outline-button">
+
+        <button
+          type="button"
+          id="resetButton"
+          class="outline-button"
+        >
           새로 만들기
         </button>
       </div>
 
       <div id="questionList" class="question-list"></div>
+
     </section>
 
   </main>
