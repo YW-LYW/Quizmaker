@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="학습 내용을 입력하면 AI가 객관식, 주관식, OX 문제를 만들어 줍니다." />
+  <title>퀴즈메이커 | AI 문제 출제</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">✦ 퀴즈메이커</a>
+    <span class="top-note">AI 학습 도우미</span>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="eyebrow">STUDY SMARTER WITH AI</div>
+      <h1>공부한 내용을<br /><span>문제로 바꿔보세요.</span></h1>
+      <p>글을 붙여넣으면 AI가 핵심 내용을 분석해 나만의 퀴즈를 만들어 줍니다.</p>
+    </section>
+
+    <section class="panel input-panel">
+      <div class="section-heading">
+        <div>
+          <span class="step">STEP 01</span>
+          <h2>학습 내용 입력</h2>
+        </div>
+        <span class="optional">최대 12,000자</span>
+      </div>
+      <textarea id="studyText" maxlength="12000" placeholder="여기에 교과서 내용, 필기, 공부한 글 등을 붙여넣으세요.&#10;&#10;예시: 광합성은 식물이 빛에너지를 이용하여 이산화탄소와 물로부터 포도당과 산소를 만드는 과정이다."></textarea>
+      <div class="textarea-footer">
+        <span id="charCount">0 / 12,000자</span>
+        <button class="text-button" id="clearText" type="button">내용 지우기</button>
+      </div>
+
+      <div class="section-heading second-heading">
+        <div>
+          <span class="step">STEP 02</span>
+          <h2>문제 설정</h2>
+        </div>
+      </div>
+
+      <div class="settings-grid">
+        <label class="field">
+          <span>문제 유형</span>
+          <select id="questionType">
+            <option value="mixed">혼합형 (객관식 + 주관식 + OX)</option>
+            <option value="multiple">객관식</option>
+            <option value="short">주관식</option>
+            <option value="ox">OX 퀴즈</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>문제 개수</span>
+          <select id="questionCount">
+            <option value="5">5문제</option>
+            <option value="10">10문제</option>
+            <option value="15">15문제</option>
+          </select>
+        </label>
+      </div>
+
+      <button class="primary-button" id="generateButton" type="button">
+        <span>✦</span> AI 문제 만들기
+      </button>
+      <p class="privacy-note">입력한 내용은 문제 생성을 위해 서버를 통해 AI API로 전송됩니다.</p>
+      <div id="status" class="status" role="status" aria-live="polite"></div>
+    </section>
+
+    <section id="resultsSection" class="results-section" hidden>
+      <div class="results-heading">
+        <div>
+          <span class="step">YOUR QUIZ</span>
+          <h2>생성된 문제</h2>
+        </div>
+        <button id="resetButton" class="outline-button" type="button">새로 만들기</button>
+      </div>
+      <div id="questionList" class="question-list"></div>
+    </section>
+
+    <footer>퀴즈메이커 · AI가 만든 문제와 정답은 학습 자료와 대조해 확인해 주세요.</footer>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
