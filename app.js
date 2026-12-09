@@ -16,7 +16,9 @@ const stopWords = new Set([
   "그리고", "그러나", "하지만", "때문에", "통해서",
   "대한", "위해", "있는", "한다", "하는", "것이다",
   "이러한", "그것", "이는", "있다", "없다", "매우",
-  "또한", "따라서", "경우", "가장", "모든", "우리"
+  "또한", "따라서", "경우", "가장", "모든", "우리",
+  "합니다", "입니다", "됩니다", "있습니다", "없습니다",
+  "에서", "으로", "에게", "부터", "까지", "처럼"
 ]);
 
 let currentQuestions = [];
@@ -81,101 +83,165 @@ function shuffle(array) {
 
 // 문제 생성
 function createQuestions(text, selectedType, count) {
-  const sentences = extractSentences(text);
+  const sentences = shuffle(extractSentences(text));
   const keywords = extractKeywords(text);
 
   if (sentences.length === 0) {
     throw new Error("문장 형태의 학습 내용을 입력해 주세요.");
   }
 
-  if (keywords.length < 2) {
-    throw new Error("문제를 만들 핵심 단어가 부족합니다. 내용을 더 입력해 주세요.");
+  if (keywords.length < 4) {
+    throw new Error("다양한 문제를 만들려면 핵심 단어가 더 필요합니다. 내용을 더 입력해 주세요.");
   }
 
   const types = selectedType === "mixed"
     ? ["multiple", "short", "ox"]
     : [selectedType];
 
-  const questions = [];
+  const candidates = [];
 
-  for (let i = 0; i < count; i++) {
-    const sentence = sentences[i % sentences.length];
-    const words = extractKeywords(sentence);
-
-    const answer = words
+  // 문장별 핵심 단어 정리
+  sentences.forEach(sentence => {
+    const words = extractKeywords(sentence)
       .filter(word => keywords.includes(word))
-      .sort((a, b) => b.length - a.length)[0];
+      .sort((a, b) => b.length - a.length);
 
-    if (!answer) continue;
-
-    const type = types[i % types.length];
-
-    if (type === "multiple") {
-      const distractors = shuffle(
-        keywords.filter(word => word !== answer)
-      ).slice(0, 3);
-
-      if (distractors.length < 3) continue;
-
-      questions.push({
-        type,
-        question: `다음 설명에서 핵심이 되는 단어는 무엇일까요?\n\n"${sentence.replace(answer, "□□□")}"`,
-        options: shuffle([answer, ...distractors]),
-        answer,
-        explanation: `입력한 학습 내용에서 "${answer}"가 포함된 문장을 찾을 수 있습니다.`
+    if (words.length > 0) {
+      candidates.push({
+        sentence,
+        words
       });
     }
+  });
 
-    else if (type === "short") {
-      questions.push({
-        type,
-        question: `다음 문장의 빈칸에 들어갈 알맞은 단어를 적어 보세요.\n\n"${sentence.replace(answer, "________")}"`,
-        answer,
-        explanation: `정답은 "${answer}"입니다.`
-      });
-    }
+  const questions = [];
+  const usedQuestions = new Set();
 
-    else if (type === "ox") {
-      const replacement = shuffle(
-        keywords.filter(word => word !== answer)
-      )[0];
+  // 여러 차례 반복하면서 서로 다른 핵심 단어 활용
+  for (
+    let round = 0;
+    round < 5 && questions.length < count;
+    round++
+  ) {
+    for (
+      let i = 0;
+      i < candidates.length && questions.length < count;
+      i++
+    ) {
+      const candidate = candidates[i];
+      const type = types[questions.length % types.length];
 
-      const isTrue = i % 2 === 0 || !replacement;
-      const statement = isTrue
-        ? sentence
-        : sentence.replace(answer, replacement);
+      const answer = candidate.words[
+        round % candidate.words.length
+      ];
 
-      questions.push({
-        type,
-        question: `다음 설명은 입력한 학습 내용과 일치할까요?\n\n"${statement}"`,
-        answer: isTrue ? "O" : "X",
-        explanation: isTrue
-          ? "입력한 원문과 같은 내용입니다."
-          : `원문에서는 "${answer}"라고 되어 있습니다.`
-      });
+      if (!answer) continue;
+
+      if (type === "multiple") {
+        const distractors = shuffle(
+          keywords.filter(word => word !== answer)
+        ).slice(0, 3);
+
+        if (distractors.length < 3) continue;
+
+        const questionText =
+          `다음 문장의 빈칸에 들어갈 핵심 단어는 무엇일까요?\n\n"${candidate.sentence.replace(answer, "□□□")}"`;
+
+        const uniqueKey = `multiple-${questionText}`;
+
+        if (usedQuestions.has(uniqueKey)) continue;
+        usedQuestions.add(uniqueKey);
+
+        questions.push({
+          type,
+          question: questionText,
+          options: shuffle([answer, ...distractors]),
+          answer,
+          explanation:
+            `원래 문장에는 "${answer}"라는 단어가 사용되었습니다.`
+        });
+      }
+
+      else if (type === "short") {
+        const questionText =
+          `다음 문장의 빈칸에 들어갈 단어를 적어 보세요.\n\n"${candidate.sentence.replace(answer, "________")}"`;
+
+        const uniqueKey = `short-${questionText}`;
+
+        if (usedQuestions.has(uniqueKey)) continue;
+        usedQuestions.add(uniqueKey);
+
+        questions.push({
+          type,
+          question: questionText,
+          answer,
+          explanation:
+            `원래 문장에 들어가는 단어는 "${answer}"입니다.`
+        });
+      }
+
+      else if (type === "ox") {
+        const replacement = shuffle(
+          keywords.filter(word =>
+            word !== answer &&
+            !candidate.sentence.includes(word)
+          )
+        )[0];
+
+        if (!replacement) continue;
+
+        const isTrue = questions.length % 2 === 0;
+
+        const statement = isTrue
+          ? candidate.sentence
+          : candidate.sentence.replace(answer, replacement);
+
+        const questionText =
+          `다음 설명은 학습 내용과 일치할까요?\n\n"${statement}"`;
+
+        const uniqueKey = `ox-${questionText}`;
+
+        if (usedQuestions.has(uniqueKey)) continue;
+        usedQuestions.add(uniqueKey);
+
+        questions.push({
+          type,
+          question: questionText,
+          answer: isTrue ? "O" : "X",
+          explanation: isTrue
+            ? "입력한 원문과 일치하는 문장입니다."
+            : `원문에서는 "${answer}"라고 설명하고 있습니다.`
+        });
+      }
     }
   }
 
   if (questions.length === 0) {
-    throw new Error("문제를 만들기에 내용이 부족합니다. 더 긴 글을 입력해 주세요.");
+    throw new Error("문제를 만들기에 학습 내용이 부족합니다.");
   }
 
-  return questions;
+  return shuffle(questions).slice(0, count);
 }
 
-// 답안 선택지 만들기
+// 객관식 및 OX 선택지
 function createRadioOptions(card, options, index) {
   const container = makeElement("div", "answer-options");
 
-  options.forEach(option => {
+  options.forEach((option, optionIndex) => {
     const label = makeElement("label", "answer-option");
     const input = document.createElement("input");
 
     input.type = "radio";
     input.name = `answer-${index}`;
     input.value = option;
+    input.id = `answer-${index}-${optionIndex}`;
 
-    label.append(input, document.createTextNode(option));
+    label.htmlFor = input.id;
+    label.append(
+      input,
+      document.createTextNode(` ${option}`)
+    );
+
     container.append(label);
   });
 
@@ -191,7 +257,7 @@ function normalizeAnswer(value) {
     .replace(/[.,!?。！？"'`]/g, "");
 }
 
-// 최종 채점
+// 채점
 function gradeQuiz() {
   if (isSubmitted) return;
 
@@ -232,15 +298,15 @@ function gradeQuiz() {
 
   isSubmitted = true;
 
-  // 점수 표시
   const percentage = Math.round(
     (score / currentQuestions.length) * 100
   );
 
-  const summary = makeElement("section", "quiz-summary");
+  // 점수 요약
+  const resultSummary = makeElement("section", "quiz-summary");
 
-  summary.append(
-    makeElement("h2", "", "채점 결과"),
+  resultSummary.append(
+    makeElement("h2", "", "최종 채점 결과"),
     makeElement(
       "p",
       "quiz-score",
@@ -259,18 +325,14 @@ function gradeQuiz() {
   );
 
   if (unanswered > 0) {
-    summary.append(
-      makeElement(
-        "p",
-        "",
-        `미응답 문제: ${unanswered}개`
-      )
+    resultSummary.append(
+      makeElement("p", "", `미응답 문제 ${unanswered}개`)
     );
   }
 
-  questionList.prepend(summary);
+  questionList.prepend(resultSummary);
 
-  // 문제별 정답 및 해설 공개
+  // 문제별 결과 표시
   currentQuestions.forEach((q, index) => {
     const card = questionList.querySelector(
       `[data-question-index="${index}"]`
@@ -278,40 +340,32 @@ function gradeQuiz() {
 
     const result = results[index];
 
-    const resultText = makeElement(
-      "p",
-      result.correct ? "answer correct" : "answer incorrect",
-      result.correct ? "정답입니다!" : "오답입니다."
-    );
-
-    const userText = makeElement(
-      "p",
-      "user-answer",
-      `내 답: ${result.userAnswer || "미응답"}`
-    );
-
-    const answerText = makeElement(
-      "p",
-      "correct-answer",
-      `정답: ${q.answer}`
+    card.append(
+      makeElement(
+        "p",
+        result.correct ? "answer correct" : "answer incorrect",
+        result.correct ? "정답입니다!" : "오답입니다."
+      ),
+      makeElement(
+        "p",
+        "user-answer",
+        `내 답: ${result.userAnswer || "미응답"}`
+      ),
+      makeElement(
+        "p",
+        "correct-answer",
+        `정답: ${q.answer}`
+      )
     );
 
     const details = document.createElement("details");
-    const summaryText = makeElement(
-      "summary",
-      "",
-      "풀이 및 해설 보기"
+
+    details.append(
+      makeElement("summary", "", "풀이 및 해설 보기"),
+      makeElement("p", "explanation", q.explanation)
     );
 
-    const explanation = makeElement(
-      "p",
-      "explanation",
-      q.explanation
-    );
-
-    details.append(summaryText, explanation);
-
-    card.append(resultText, userText, answerText, details);
+    card.append(details);
 
     card.querySelectorAll("input").forEach(input => {
       input.disabled = true;
@@ -319,13 +373,16 @@ function gradeQuiz() {
   });
 
   const submitButton = questionList.querySelector(".submit-quiz");
-  submitButton.disabled = true;
-  submitButton.textContent = "채점 완료";
+
+  if (submitButton) {
+    submitButton.disabled = true;
+    submitButton.textContent = "채점 완료";
+  }
 
   statusBox.textContent = "모든 문제의 채점이 완료되었습니다!";
   statusBox.className = "status success";
 
-  summary.scrollIntoView({
+  resultSummary.scrollIntoView({
     behavior: "smooth",
     block: "start"
   });
@@ -349,13 +406,14 @@ function renderQuestions(questions) {
       makeElement("span", "difficulty", "자동 생성")
     );
 
-    const title = makeElement(
-      "h3",
-      "question-title",
-      `${index + 1}. ${q.question}`
+    card.append(
+      meta,
+      makeElement(
+        "h3",
+        "question-title",
+        `${index + 1}. ${q.question}`
+      )
     );
-
-    card.append(meta, title);
 
     if (q.type === "multiple") {
       createRadioOptions(card, q.options, index);
@@ -366,8 +424,8 @@ function renderQuestions(questions) {
 
       input.type = "text";
       input.className = "short-answer-input";
-      input.placeholder = "정답을 입력하세요";
       input.name = `answer-${index}`;
+      input.placeholder = "정답을 입력하세요";
       input.autocomplete = "off";
 
       card.append(input);
@@ -399,7 +457,7 @@ function renderQuestions(questions) {
   });
 }
 
-// 생성 버튼
+// 문제 생성 버튼
 generateButton.addEventListener("click", () => {
   const text = studyText.value.trim();
 
@@ -412,6 +470,7 @@ generateButton.addEventListener("click", () => {
   generateButton.disabled = true;
   generateButton.textContent = "문제를 만들고 있어요...";
   statusBox.textContent = "학습 내용에서 문제를 만들고 있습니다.";
+
   resultsSection.hidden = true;
 
   try {
@@ -426,6 +485,12 @@ generateButton.addEventListener("click", () => {
 
     statusBox.textContent =
       `${questions.length}개의 문제가 만들어졌습니다!`;
+
+    if (questions.length < count) {
+      statusBox.textContent +=
+        ` 학습 내용이 부족하여 ${questions.length}개만 생성했습니다.`;
+    }
+
     statusBox.className = "status success";
 
   } catch (error) {
